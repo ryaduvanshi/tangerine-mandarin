@@ -4,15 +4,15 @@ import {
   Text,
   StyleSheet,
   Dimensions,
-  Image,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
-import { SAMPLE_ACTIVITIES, Activity, ACTIVITY_TYPES, EXPENSE_LEVELS, EFFORT_LEVELS } from '../../constants/activities';
+import SwipeableCard from '../../components/SwipeableCard';
+import { SAMPLE_ACTIVITIES, Activity, ACTIVITY_TYPES } from '../../constants/activities';
 import {
   getSavedActivities,
   saveSavedActivities,
@@ -25,8 +25,7 @@ import {
 import type { Filters } from '../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
-const CARD_WIDTH = width * 0.85;
-const CARD_HEIGHT = height * 0.65;
+const CARD_HEIGHT = height * 0.55;
 const CARD_SPACING = 16;
 
 export default function DiscoverScreen() {
@@ -119,66 +118,13 @@ export default function DiscoverScreen() {
     const isFocused = index === focusedIndex;
 
     return (
-      <View
-        key={activity.id}
-        style={styles.cardWrapper}
-      >
-        <View style={styles.card}>
-          <Image
-            source={{ uri: activity.image_url }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-          
-          {/* Grayscale overlay for non-focused cards */}
-          {!isFocused && <View style={styles.grayscaleOverlay} />}
-          
-          {/* Gradient overlay */}
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.95)']}
-            locations={[0, 0.5, 1]}
-            style={styles.gradient}
-          />
-          
-          {/* Card content */}
-          <View style={styles.cardContent}>
-            <View style={styles.typeContainer}>
-              <Text style={styles.type}>{activity.type}</Text>
-            </View>
-
-            <Text style={styles.name}>{activity.name}</Text>
-            <Text style={styles.description} numberOfLines={2}>
-              {activity.description}
-            </Text>
-
-            <View style={styles.detailsRow}>
-              <View style={styles.detail}>
-                <Ionicons name="location-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText} numberOfLines={1}>{activity.address}</Text>
-              </View>
-            </View>
-
-            <View style={styles.detailsRow}>
-              <View style={styles.detail}>
-                <Ionicons name="time-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText}>{activity.duration}</Text>
-              </View>
-              <View style={styles.detail}>
-                <Ionicons name="cash-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText}>{activity.expense}</Text>
-              </View>
-              <View style={styles.detail}>
-                <Ionicons name="fitness-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText}>{activity.effort}</Text>
-              </View>
-            </View>
-
-            <View style={styles.bestTimeContainer}>
-              <Ionicons name="sunny-outline" size={14} color="#FFF" />
-              <Text style={styles.bestTime}>Best: {activity.best_time}</Text>
-            </View>
-          </View>
-        </View>
+      <View key={activity.id} style={styles.cardContainer}>
+        <SwipeableCard
+          activity={activity}
+          isFocused={isFocused}
+          onSwipeLeft={() => handleReject(activity)}
+          onSwipeRight={() => handleSave(activity)}
+        />
 
         {/* Grey action buttons */}
         <View style={styles.cardActions}>
@@ -228,7 +174,7 @@ export default function DiscoverScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <GestureHandlerRootView style={styles.container}>
       <StatusBar barStyle="light-content" />
 
       <View style={styles.header}>
@@ -274,7 +220,7 @@ export default function DiscoverScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        snapToInterval={CARD_HEIGHT + CARD_SPACING}
+        snapToInterval={CARD_HEIGHT + CARD_SPACING + 62}
         decelerationRate="fast"
         onScroll={handleScroll}
         scrollEventThrottle={16}
@@ -288,7 +234,7 @@ export default function DiscoverScreen() {
       <View style={styles.swipeHint}>
         <Text style={styles.swipeHintText}>← Swipe to reject or save →</Text>
       </View>
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -385,116 +331,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: (width - CARD_WIDTH) / 2,
+    paddingHorizontal: 24,
     paddingTop: 16,
   },
-  cardWrapper: {
+  cardContainer: {
     marginBottom: CARD_SPACING,
-    alignItems: 'center',
-  },
-  card: {
-    height: CARD_HEIGHT,
-    width: CARD_WIDTH,
-    borderRadius: 24,
-    backgroundColor: '#1a1a1a',
-    overflow: 'hidden',
-  },
-  image: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-  },
-  grayscaleOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    zIndex: 1,
-  },
-  gradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '70%',
-    zIndex: 2,
-  },
-  cardContent: {
-    position: 'absolute',
-    bottom: 70,
-    left: 0,
-    right: 0,
-    padding: 20,
-    paddingBottom: 8,
-    zIndex: 3,
-  },
-  typeContainer: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  type: {
-    fontSize: 11,
-    color: '#FFF',
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  name: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFF',
-    marginBottom: 6,
-  },
-  description: {
-    fontSize: 13,
-    color: '#FFF',
-    lineHeight: 18,
-    marginBottom: 12,
-    opacity: 0.9,
-  },
-  detailsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 8,
-    flexWrap: 'wrap',
-  },
-  detail: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    maxWidth: '45%',
-  },
-  detailText: {
-    fontSize: 12,
-    color: '#FFF',
-    fontWeight: '600',
-    flex: 1,
-  },
-  bestTimeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-  },
-  bestTime: {
-    fontSize: 12,
-    color: '#FFF',
-    fontWeight: '600',
   },
   cardActions: {
     flexDirection: 'row',
