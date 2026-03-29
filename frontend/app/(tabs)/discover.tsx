@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,8 @@ import {
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
-import Swiper from 'react-native-deck-swiper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { SAMPLE_ACTIVITIES, Activity } from '../../constants/activities';
@@ -23,14 +23,13 @@ import {
 } from '../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
-const CARD_HEIGHT = height * 0.7;
+const CARD_WIDTH = width * 0.85;
+const CARD_HEIGHT = height * 0.6; // Reduced to 60% to ensure buttons are always visible
 
 export default function DiscoverScreen() {
-  const swiperRef = useRef<any>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [savedActivities, setSavedActivities] = useState<Activity[]>([]);
   const [rejectedIds, setRejectedIds] = useState<number[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [currentCity, setCurrentCity] = useState<string>('');
 
@@ -75,83 +74,95 @@ export default function DiscoverScreen() {
     }
   };
 
-  const handleSwipeRight = async (index: number) => {
-    const activity = activities[index];
+  const handleSave = async (activity: Activity) => {
     const updated = [...savedActivities, activity];
     setSavedActivities(updated);
     await saveSavedActivities(updated);
+    
+    // Remove from current list
+    setActivities(activities.filter(a => a.id !== activity.id));
   };
 
-  const handleSwipeLeft = async (index: number) => {
-    const activity = activities[index];
+  const handleReject = async (activity: Activity) => {
     const updated = [...rejectedIds, activity.id];
     setRejectedIds(updated);
     await saveRejectedActivities(updated);
+    
+    // Remove from current list
+    setActivities(activities.filter(a => a.id !== activity.id));
   };
 
-  const handleSwipeAll = () => {
-    console.log('All cards swiped!');
-  };
-
-  const renderCard = (activity: Activity, index: number) => {
-    const isCurrentCard = index === currentIndex;
-    console.log('Rendering card:', activity.name, 'isCurrentCard:', isCurrentCard);
-
+  const renderCard = (activity: Activity) => {
     return (
-      <View style={styles.card}>
-        <Image
-          source={{ uri: activity.image_url }}
-          style={styles.image}
-          resizeMode="cover"
-        />
-        
-        {/* Grayscale overlay for non-focused cards */}
-        {!isCurrentCard && <View style={styles.grayscaleOverlay} />}
-        
-        {/* Gradient overlay */}
-        <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.95)']}
-          locations={[0, 0.4, 1]}
-          style={styles.gradient}
-          pointerEvents="none"
-        />
-        
-        {/* Card content */}
-        <View style={styles.cardContent} pointerEvents="box-none">
-          <View style={styles.typeContainer}>
-            <Text style={styles.type}>{activity.type}</Text>
-          </View>
+      <View key={activity.id} style={styles.cardWrapper}>
+        <View style={styles.card}>
+          <Image
+            source={{ uri: activity.image_url }}
+            style={styles.image}
+            resizeMode="cover"
+          />
+          
+          {/* Gradient overlay */}
+          <LinearGradient
+            colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.95)']}
+            locations={[0, 0.5, 1]}
+            style={styles.gradient}
+          />
+          
+          {/* Card content */}
+          <View style={styles.cardContent}>
+            <View style={styles.typeContainer}>
+              <Text style={styles.type}>{activity.type}</Text>
+            </View>
 
-          <Text style={styles.name}>{activity.name}</Text>
-          <Text style={styles.description} numberOfLines={3}>
-            {activity.description}
-          </Text>
+            <Text style={styles.name}>{activity.name}</Text>
+            <Text style={styles.description} numberOfLines={3}>
+              {activity.description}
+            </Text>
 
-          <View style={styles.detailsRow}>
-            <View style={styles.detail}>
-              <Ionicons name="location-outline" size={14} color="#FFF" />
-              <Text style={styles.detailText}>{activity.address}</Text>
+            <View style={styles.detailsRow}>
+              <View style={styles.detail}>
+                <Ionicons name="location-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.address}</Text>
+              </View>
+            </View>
+
+            <View style={styles.detailsRow}>
+              <View style={styles.detail}>
+                <Ionicons name="time-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.duration}</Text>
+              </View>
+              <View style={styles.detail}>
+                <Ionicons name="cash-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.expense}</Text>
+              </View>
+              <View style={styles.detail}>
+                <Ionicons name="fitness-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.effort}</Text>
+              </View>
+            </View>
+
+            <View style={styles.bestTimeContainer}>
+              <Ionicons name="sunny-outline" size={14} color="#FFF" />
+              <Text style={styles.bestTime}>Best: {activity.best_time}</Text>
             </View>
           </View>
 
-          <View style={styles.detailsRow}>
-            <View style={styles.detail}>
-              <Ionicons name="time-outline" size={14} color="#FFF" />
-              <Text style={styles.detailText}>{activity.duration}</Text>
-            </View>
-            <View style={styles.detail}>
-              <Ionicons name="cash-outline" size={14} color="#FFF" />
-              <Text style={styles.detailText}>{activity.expense}</Text>
-            </View>
-            <View style={styles.detail}>
-              <Ionicons name="fitness-outline" size={14} color="#FFF" />
-              <Text style={styles.detailText}>{activity.effort}</Text>
-            </View>
-          </View>
+          {/* Action buttons */}
+          <View style={styles.cardActions}>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.rejectButton]}
+              onPress={() => handleReject(activity)}
+            >
+              <Ionicons name="close" size={28} color="#FFF" />
+            </TouchableOpacity>
 
-          <View style={styles.bestTimeContainer}>
-            <Ionicons name="sunny-outline" size={14} color="#FFF" />
-            <Text style={styles.bestTime}>Best: {activity.best_time}</Text>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.saveButton]}
+              onPress={() => handleSave(activity)}
+            >
+              <Ionicons name="heart" size={28} color="#FFF" />
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -192,88 +203,22 @@ export default function DiscoverScreen() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{currentCity}</Text>
         <Text style={styles.headerSubtitle}>
-          {activities.length} activities to explore
+          {activities.length} {activities.length === 1 ? 'activity' : 'activities'} to explore
         </Text>
       </View>
 
-      <View style={styles.swiperContainer}>
-        <Swiper
-          ref={swiperRef}
-          cards={activities}
-          renderCard={renderCard}
-          onSwipedRight={handleSwipeRight}
-          onSwipedLeft={handleSwipeLeft}
-          onSwipedAll={handleSwipeAll}
-          onSwiped={(index) => setCurrentIndex(index + 1)}
-          cardIndex={0}
-          backgroundColor="transparent"
-          stackSize={3}
-          stackSeparation={-20}
-          stackScale={5}
-          disableTopSwipe
-          disableBottomSwipe
-          overlayLabels={{
-            left: {
-              title: 'PASS',
-              style: {
-                label: {
-                  backgroundColor: '#FF0000',
-                  color: '#FFF',
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  padding: 10,
-                  borderRadius: 8,
-                },
-                wrapper: {
-                  flexDirection: 'column',
-                  alignItems: 'flex-end',
-                  justifyContent: 'flex-start',
-                  marginTop: 30,
-                  marginLeft: -30,
-                },
-              },
-            },
-            right: {
-              title: 'SAVE',
-              style: {
-                label: {
-                  backgroundColor: '#00FF00',
-                  color: '#000',
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  padding: 10,
-                  borderRadius: 8,
-                },
-                wrapper: {
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                  justifyContent: 'flex-start',
-                  marginTop: 30,
-                  marginLeft: 30,
-                },
-              },
-            },
-          }}
-          animateOverlayLabelsOpacity
-          animateCardOpacity
-        />
-      </View>
-
-      <View style={styles.buttonsContainer}>
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => swiperRef.current?.swipeLeft()}
-        >
-          <Ionicons name="close" size={32} color="#FF4444" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.button, styles.buttonLarge]}
-          onPress={() => swiperRef.current?.swipeRight()}
-        >
-          <Ionicons name="heart" size={32} color="#00FF00" />
-        </TouchableOpacity>
-      </View>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={CARD_HEIGHT + 24}
+        decelerationRate="fast"
+      >
+        {activities.map((activity) => renderCard(activity))}
+        
+        {/* Bottom spacing */}
+        <View style={{ height: 100 }} />
+      </ScrollView>
     </View>
   );
 }
@@ -337,31 +282,27 @@ const styles = StyleSheet.create({
     color: '#666',
     marginTop: 4,
   },
-  swiperContainer: {
+  scrollView: {
     flex: 1,
-    paddingVertical: 20,
+  },
+  scrollContent: {
+    paddingHorizontal: (width - CARD_WIDTH) / 2,
+    paddingTop: 16,
+  },
+  cardWrapper: {
+    marginBottom: 24,
   },
   card: {
     height: CARD_HEIGHT,
-    width: width - 48,
+    width: CARD_WIDTH,
     borderRadius: 24,
     backgroundColor: '#1a1a1a',
     overflow: 'hidden',
-    alignSelf: 'center',
   },
   image: {
     position: 'absolute',
     width: '100%',
     height: '100%',
-  },
-  grayscaleOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    zIndex: 1,
   },
   gradient: {
     position: 'absolute',
@@ -369,16 +310,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: '70%',
-    zIndex: 2,
   },
   cardContent: {
     position: 'absolute',
-    bottom: 0,
+    bottom: 90,
     left: 0,
     right: 0,
-    padding: 24,
-    paddingBottom: 32,
-    zIndex: 3,
+    padding: 20,
+    paddingBottom: 8,
   },
   typeContainer: {
     alignSelf: 'flex-start',
@@ -386,7 +325,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   type: {
     fontSize: 11,
@@ -396,22 +335,22 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   name: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '700',
     color: '#FFF',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   description: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#FFF',
-    lineHeight: 20,
-    marginBottom: 16,
+    lineHeight: 18,
+    marginBottom: 12,
     opacity: 0.9,
   },
   detailsRow: {
     flexDirection: 'row',
-    gap: 16,
-    marginBottom: 10,
+    gap: 12,
+    marginBottom: 8,
     flexWrap: 'wrap',
   },
   detail: {
@@ -444,26 +383,28 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontWeight: '600',
   },
-  buttonsContainer: {
+  cardActions: {
+    position: 'absolute',
+    bottom: 12,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: 32,
-    gap: 24,
+    gap: 20,
+    paddingHorizontal: 24,
   },
-  button: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#1a1a1a',
+  actionButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#2a2a2a',
   },
-  buttonLarge: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  rejectButton: {
+    backgroundColor: '#FF4444',
+  },
+  saveButton: {
+    backgroundColor: '#00DD77',
   },
 });
