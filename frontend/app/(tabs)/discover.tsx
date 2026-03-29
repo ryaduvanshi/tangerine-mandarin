@@ -4,16 +4,13 @@ import {
   Text,
   StyleSheet,
   Dimensions,
-  Image,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-  Animated,
-  PanResponder,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import SwipeCard from '../../components/SwipeCard';
 import { SAMPLE_ACTIVITIES, Activity, ACTIVITY_TYPES } from '../../constants/activities';
 import {
   getSavedActivities,
@@ -27,10 +24,9 @@ import {
 import type { Filters } from '../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
-const CARD_WIDTH = width * 0.85;
 const CARD_HEIGHT = height * 0.55;
 const CARD_SPACING = 16;
-const SWIPE_THRESHOLD = 120;
+const HEADER_HEIGHT = 140;
 
 export default function DiscoverScreen() {
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -120,142 +116,15 @@ export default function DiscoverScreen() {
 
   const renderCard = (activity: Activity, index: number) => {
     const isFocused = index === focusedIndex;
-    const position = new Animated.ValueXY();
-    const rotate = position.x.interpolate({
-      inputRange: [-CARD_WIDTH / 2, 0, CARD_WIDTH / 2],
-      outputRange: ['-10deg', '0deg', '10deg'],
-      extrapolate: 'clamp',
-    });
-
-    const rotateAndTranslate = {
-      transform: [
-        { rotate },
-        ...position.getTranslateTransform(),
-      ],
-    };
-
-    const likeOpacity = position.x.interpolate({
-      inputRange: [-CARD_WIDTH / 2, 0, CARD_WIDTH / 2],
-      outputRange: [0, 0, 1],
-      extrapolate: 'clamp',
-    });
-
-    const nopeOpacity = position.x.interpolate({
-      inputRange: [-CARD_WIDTH / 2, 0, CARD_WIDTH / 2],
-      outputRange: [1, 0, 0],
-      extrapolate: 'clamp',
-    });
-
-    const panResponder = PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderMove: (_, gesture) => {
-        position.setValue({ x: gesture.dx, y: 0 });
-      },
-      onPanResponderRelease: (_, gesture) => {
-        if (gesture.dx > SWIPE_THRESHOLD) {
-          // Swipe right - Save
-          Animated.spring(position, {
-            toValue: { x: CARD_WIDTH + 100, y: 0 },
-            useNativeDriver: false,
-          }).start(() => {
-            handleSave(activity);
-            position.setValue({ x: 0, y: 0 });
-          });
-        } else if (gesture.dx < -SWIPE_THRESHOLD) {
-          // Swipe left - Reject
-          Animated.spring(position, {
-            toValue: { x: -CARD_WIDTH - 100, y: 0 },
-            useNativeDriver: false,
-          }).start(() => {
-            handleReject(activity);
-            position.setValue({ x: 0, y: 0 });
-          });
-        } else {
-          // Return to original position
-          Animated.spring(position, {
-            toValue: { x: 0, y: 0 },
-            friction: 4,
-            useNativeDriver: false,
-          }).start();
-        }
-      },
-    });
 
     return (
-      <Animated.View
+      <SwipeCard
         key={activity.id}
-        style={[styles.cardContainer, rotateAndTranslate]}
-        {...panResponder.panHandlers}
-      >
-        <View style={styles.card}>
-          <Image
-            source={{ uri: activity.image_url }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-
-          {/* Grayscale overlay for non-focused cards */}
-          {!isFocused && <View style={styles.grayscaleOverlay} />}
-
-          {/* Gradient overlay */}
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.95)']}
-            locations={[0, 0.5, 1]}
-            style={styles.gradient}
-          />
-
-          {/* NOPE label */}
-          <Animated.View style={[styles.nopeLabel, { opacity: nopeOpacity }]}>
-            <Text style={styles.nopeLabelText}>PASS</Text>
-          </Animated.View>
-
-          {/* LIKE label */}
-          <Animated.View style={[styles.likeLabel, { opacity: likeOpacity }]}>
-            <Text style={styles.likeLabelText}>SAVE</Text>
-          </Animated.View>
-
-          {/* Card content */}
-          <View style={styles.cardContent}>
-            <View style={styles.typeContainer}>
-              <Text style={styles.type}>{activity.type}</Text>
-            </View>
-
-            <Text style={styles.name}>{activity.name}</Text>
-            <Text style={styles.description} numberOfLines={2}>
-              {activity.description}
-            </Text>
-
-            <View style={styles.detailsRow}>
-              <View style={styles.detail}>
-                <Ionicons name="location-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText} numberOfLines={1}>
-                  {activity.address}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.detailsRow}>
-              <View style={styles.detail}>
-                <Ionicons name="time-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText}>{activity.duration}</Text>
-              </View>
-              <View style={styles.detail}>
-                <Ionicons name="cash-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText}>{activity.expense}</Text>
-              </View>
-              <View style={styles.detail}>
-                <Ionicons name="fitness-outline" size={14} color="#FFF" />
-                <Text style={styles.detailText}>{activity.effort}</Text>
-              </View>
-            </View>
-
-            <View style={styles.bestTimeContainer}>
-              <Ionicons name="sunny-outline" size={14} color="#FFF" />
-              <Text style={styles.bestTime}>Best: {activity.best_time}</Text>
-            </View>
-          </View>
-        </View>
-      </Animated.View>
+        activity={activity}
+        isFocused={isFocused}
+        onSwipeLeft={() => handleReject(activity)}
+        onSwipeRight={() => handleSave(activity)}
+      />
     );
   };
 
