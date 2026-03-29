@@ -4,13 +4,14 @@ import {
   Text,
   StyleSheet,
   Dimensions,
+  Image,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import SwipeCard from '../../components/SwipeCard';
 import { SAMPLE_ACTIVITIES, Activity, ACTIVITY_TYPES } from '../../constants/activities';
 import {
   getSavedActivities,
@@ -27,9 +28,9 @@ const { width, height } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.85;
 const CARD_HEIGHT = height * 0.55;
 const CARD_SPACING = 16;
-const HEADER_HEIGHT = 140;
 
 export default function DiscoverScreen() {
+  const scrollViewRef = useRef<ScrollView>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [savedActivities, setSavedActivities] = useState<Activity[]>([]);
   const [rejectedIds, setRejectedIds] = useState<number[]>([]);
@@ -41,7 +42,6 @@ export default function DiscoverScreen() {
     expense: 'All',
     effort: 'All',
   });
-  const scrollViewRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     loadData();
@@ -63,14 +63,12 @@ export default function DiscoverScreen() {
       setCurrentCity(city || 'seattle');
       setFilters(savedFilters);
 
-      // Filter activities
       let filtered = SAMPLE_ACTIVITIES.filter(
         (activity) =>
           !saved.some((s) => s.id === activity.id) &&
           !rejected.includes(activity.id)
       );
 
-      // Apply filters
       if (savedFilters.type !== 'All') {
         filtered = filtered.filter((a) => a.type === savedFilters.type);
       }
@@ -119,13 +117,79 @@ export default function DiscoverScreen() {
     const isFocused = index === focusedIndex;
 
     return (
-      <SwipeCard
-        key={activity.id}
-        activity={activity}
-        isFocused={isFocused}
-        onSwipeLeft={() => handleReject(activity)}
-        onSwipeRight={() => handleSave(activity)}
-      />
+      <View key={activity.id} style={styles.cardContainer}>
+        <View style={styles.card}>
+          <Image
+            source={{ uri: activity.image_url }}
+            style={styles.image}
+            resizeMode="cover"
+          />
+          
+          {!isFocused && <View style={styles.grayscaleOverlay} />}
+          
+          <LinearGradient
+            colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.95)']}
+            locations={[0, 0.5, 1]}
+            style={styles.gradient}
+          />
+          
+          <View style={styles.cardContent}>
+            <View style={styles.typeContainer}>
+              <Text style={styles.type}>{activity.type}</Text>
+            </View>
+
+            <Text style={styles.name}>{activity.name}</Text>
+            <Text style={styles.description} numberOfLines={2}>
+              {activity.description}
+            </Text>
+
+            <View style={styles.detailsRow}>
+              <View style={styles.detail}>
+                <Ionicons name="location-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText} numberOfLines={1}>
+                  {activity.address}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.detailsRow}>
+              <View style={styles.detail}>
+                <Ionicons name="time-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.duration}</Text>
+              </View>
+              <View style={styles.detail}>
+                <Ionicons name="cash-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.expense}</Text>
+              </View>
+              <View style={styles.detail}>
+                <Ionicons name="fitness-outline" size={14} color="#FFF" />
+                <Text style={styles.detailText}>{activity.effort}</Text>
+              </View>
+            </View>
+
+            <View style={styles.bestTimeContainer}>
+              <Ionicons name="sunny-outline" size={14} color="#FFF" />
+              <Text style={styles.bestTime}>Best: {activity.best_time}</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.cardActions}>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => handleReject(activity)}
+          >
+            <Ionicons name="close" size={24} color="#888" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => handleSave(activity)}
+          >
+            <Ionicons name="heart" size={24} color="#888" />
+          </TouchableOpacity>
+        </View>
+      </View>
     );
   };
 
@@ -146,10 +210,7 @@ export default function DiscoverScreen() {
         <Text style={styles.emptySubtitle}>
           You've seen all activities. Check your saved items or adjust filters.
         </Text>
-        <TouchableOpacity
-          style={styles.reloadButton}
-          onPress={loadData}
-        >
+        <TouchableOpacity style={styles.reloadButton} onPress={loadData}>
           <Text style={styles.reloadButtonText}>Reload</Text>
         </TouchableOpacity>
       </View>
@@ -167,7 +228,6 @@ export default function DiscoverScreen() {
         </Text>
       </View>
 
-      {/* Filters */}
       <View style={styles.filtersContainer}>
         <ScrollView
           horizontal
@@ -204,12 +264,12 @@ export default function DiscoverScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         snapToInterval={CARD_HEIGHT + CARD_SPACING + 62}
+        snapToAlignment="start"
         decelerationRate="fast"
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
         {activities.map((activity, index) => renderCard(activity, index))}
-        
         <View style={{ height: 100 }} />
       </ScrollView>
     </View>
@@ -420,38 +480,21 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontWeight: '600',
   },
-  nopeLabel: {
-    position: 'absolute',
-    top: 50,
-    left: 40,
-    zIndex: 1000,
-    borderWidth: 3,
-    borderColor: '#FF4444',
-    borderRadius: 8,
-    padding: 10,
-    transform: [{ rotate: '-20deg' }],
+  cardActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 32,
+    marginTop: 12,
   },
-  nopeLabelText: {
-    fontSize: 28,
-    color: '#FF4444',
-    fontWeight: '800',
-    letterSpacing: 2,
-  },
-  likeLabel: {
-    position: 'absolute',
-    top: 50,
-    right: 40,
-    zIndex: 1000,
-    borderWidth: 3,
-    borderColor: '#00DD77',
-    borderRadius: 8,
-    padding: 10,
-    transform: [{ rotate: '20deg' }],
-  },
-  likeLabelText: {
-    fontSize: 28,
-    color: '#00DD77',
-    fontWeight: '800',
-    letterSpacing: 2,
+  actionButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#1a1a1a',
+    borderWidth: 2,
+    borderColor: '#333',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
