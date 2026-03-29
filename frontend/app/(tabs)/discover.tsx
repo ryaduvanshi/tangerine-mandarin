@@ -9,6 +9,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
+  Animated,
+  PanResponder,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,6 +30,7 @@ const { width, height } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.85;
 const CARD_HEIGHT = height * 0.55;
 const CARD_SPACING = 16;
+const SWIPE_THRESHOLD = 120;
 
 export default function DiscoverScreen() {
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -117,26 +120,100 @@ export default function DiscoverScreen() {
 
   const renderCard = (activity: Activity, index: number) => {
     const isFocused = index === focusedIndex;
+    const position = new Animated.ValueXY();
+    const rotate = position.x.interpolate({
+      inputRange: [-CARD_WIDTH / 2, 0, CARD_WIDTH / 2],
+      outputRange: ['-10deg', '0deg', '10deg'],
+      extrapolate: 'clamp',
+    });
+
+    const rotateAndTranslate = {
+      transform: [
+        { rotate },
+        ...position.getTranslateTransform(),
+      ],
+    };
+
+    const likeOpacity = position.x.interpolate({
+      inputRange: [-CARD_WIDTH / 2, 0, CARD_WIDTH / 2],
+      outputRange: [0, 0, 1],
+      extrapolate: 'clamp',
+    });
+
+    const nopeOpacity = position.x.interpolate({
+      inputRange: [-CARD_WIDTH / 2, 0, CARD_WIDTH / 2],
+      outputRange: [1, 0, 0],
+      extrapolate: 'clamp',
+    });
+
+    const panResponder = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, gesture) => {
+        position.setValue({ x: gesture.dx, y: 0 });
+      },
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dx > SWIPE_THRESHOLD) {
+          // Swipe right - Save
+          Animated.spring(position, {
+            toValue: { x: CARD_WIDTH + 100, y: 0 },
+            useNativeDriver: false,
+          }).start(() => {
+            handleSave(activity);
+            position.setValue({ x: 0, y: 0 });
+          });
+        } else if (gesture.dx < -SWIPE_THRESHOLD) {
+          // Swipe left - Reject
+          Animated.spring(position, {
+            toValue: { x: -CARD_WIDTH - 100, y: 0 },
+            useNativeDriver: false,
+          }).start(() => {
+            handleReject(activity);
+            position.setValue({ x: 0, y: 0 });
+          });
+        } else {
+          // Return to original position
+          Animated.spring(position, {
+            toValue: { x: 0, y: 0 },
+            friction: 4,
+            useNativeDriver: false,
+          }).start();
+        }
+      },
+    });
 
     return (
-      <View key={activity.id} style={styles.cardContainer}>
+      <Animated.View
+        key={activity.id}
+        style={[styles.cardContainer, rotateAndTranslate]}
+        {...panResponder.panHandlers}
+      >
         <View style={styles.card}>
           <Image
             source={{ uri: activity.image_url }}
             style={styles.image}
             resizeMode="cover"
           />
-          
+
           {/* Grayscale overlay for non-focused cards */}
           {!isFocused && <View style={styles.grayscaleOverlay} />}
-          
+
           {/* Gradient overlay */}
           <LinearGradient
             colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.95)']}
             locations={[0, 0.5, 1]}
             style={styles.gradient}
           />
-          
+
+          {/* NOPE label */}
+          <Animated.View style={[styles.nopeLabel, { opacity: nopeOpacity }]}>
+            <Text style={styles.nopeLabelText}>PASS</Text>
+          </Animated.View>
+
+          {/* LIKE label */}
+          <Animated.View style={[styles.likeLabel, { opacity: likeOpacity }]}>
+            <Text style={styles.likeLabelText}>SAVE</Text>
+          </Animated.View>
+
           {/* Card content */}
           <View style={styles.cardContent}>
             <View style={styles.typeContainer}>
@@ -178,24 +255,7 @@ export default function DiscoverScreen() {
             </View>
           </View>
         </View>
-
-        {/* Grey action buttons */}
-        <View style={styles.cardActions}>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => handleReject(activity)}
-          >
-            <Ionicons name="close" size={24} color="#888" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => handleSave(activity)}
-          >
-            <Ionicons name="heart" size={24} color="#888" />
-          </TouchableOpacity>
-        </View>
-      </View>
+      </Animated.View>
     );
   };
 
@@ -490,21 +550,38 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontWeight: '600',
   },
-  cardActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 32,
-    marginTop: 12,
+  nopeLabel: {
+    position: 'absolute',
+    top: 50,
+    left: 40,
+    zIndex: 1000,
+    borderWidth: 3,
+    borderColor: '#FF4444',
+    borderRadius: 8,
+    padding: 10,
+    transform: [{ rotate: '-20deg' }],
   },
-  actionButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#1a1a1a',
-    borderWidth: 2,
-    borderColor: '#333',
-    justifyContent: 'center',
-    alignItems: 'center',
+  nopeLabelText: {
+    fontSize: 28,
+    color: '#FF4444',
+    fontWeight: '800',
+    letterSpacing: 2,
+  },
+  likeLabel: {
+    position: 'absolute',
+    top: 50,
+    right: 40,
+    zIndex: 1000,
+    borderWidth: 3,
+    borderColor: '#00DD77',
+    borderRadius: 8,
+    padding: 10,
+    transform: [{ rotate: '20deg' }],
+  },
+  likeLabelText: {
+    fontSize: 28,
+    color: '#00DD77',
+    fontWeight: '800',
+    letterSpacing: 2,
   },
 });
