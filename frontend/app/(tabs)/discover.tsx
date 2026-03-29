@@ -24,6 +24,7 @@ import {
 import type { Filters } from '../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
+const CARD_WIDTH = width * 0.85;
 const CARD_HEIGHT = height * 0.55;
 const CARD_SPACING = 16;
 const HEADER_HEIGHT = 140;
